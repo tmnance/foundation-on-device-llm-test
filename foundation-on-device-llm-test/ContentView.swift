@@ -6,81 +6,85 @@
 //
 
 import SwiftUI
-import CoreData
+import FoundationModels
 
 struct ContentView: View {
-    @Environment(\.managedObjectContext) private var viewContext
-
-    @FetchRequest(
-        sortDescriptors: [NSSortDescriptor(keyPath: \Item.timestamp, ascending: true)],
-        animation: .default)
-    private var items: FetchedResults<Item>
+    @State var model = LMModel()
+    @FocusState private var isInputTextFocused: Bool
+    private var isSendActionEnabled: Bool { !model.inputText.isEmpty && !model.session.isResponding }
+    @State private var thinkingOpacityValue: Double = 1.0
 
     var body: some View {
-        NavigationView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp!, formatter: itemFormatter)")
-                    } label: {
-                        Text(item.timestamp!, formatter: itemFormatter)
+        ZStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(model.session.transcript) { entry in
+                        Group {
+                            switch entry {
+                            case .prompt(let prompt):
+                                MessageView(segments: prompt.segments, isUser: true)
+                                    .transition(.offset(y: 500))
+                                    .padding(.trailing)
+                            case .response(let response):
+                                MessageView(segments: response.segments, isUser: false)
+                                    .padding(.leading, 10)
+                            default:
+                                EmptyView()
+                            }
+                        }
                     }
                 }
-                .onDelete(perform: deleteItems)
-            }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
+                .animation(.easeInOut, value: model.session.transcript)
+
+                if model.isAwaitingResponse {
+//                    if let last = model.session.transcript.last, case .response = last {
+                        Text("Thinking...").bold()
+                            .opacity(thinkingOpacityValue)
+                            .padding(.leading)
+                            .offset(y: 15)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .onAppear {
+                                withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) {
+                                    self.thinkingOpacityValue = 0.5
+                                }
+                            }
+//                    }
                 }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
+            }
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            .safeAreaPadding(.bottom, 100)
+
+            HStack {
+                TextField("ask me anything...", text: $model.inputText, axis: .vertical)
+                    .focused($isInputTextFocused)
+                    .textFieldStyle(.plain)
+                    .disabled(model.session.isResponding)
+                    .frame(height: 55)
+                    .onSubmit {
+                        model.sendMessage()
+                        isInputTextFocused = true
                     }
+
+                Button {
+                    model.sendMessage()
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 30, weight: .bold))
+                        .foregroundStyle(isSendActionEnabled ? .primary :  Color.gray.opacity(0.6))
                 }
+                .disabled(!isSendActionEnabled)
             }
-            Text("Select an item")
+            .padding(.horizontal)
+            .glassEffect(.regular.interactive())
+            .padding()
+            .frame(maxHeight: .infinity, alignment: .bottom)
         }
-    }
-
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(context: viewContext)
-            newItem.timestamp = Date()
-
-            do {
-                try viewContext.save()
-            } catch {
-                // Replace this implementation with code to handle the error appropriately.
-                // fatalError() causes the application to generate a crash log and terminate. You should not use this function in a shipping application, although it may be useful during development.
-                let nsError = error as NSError
-                fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
-            }
-        }
-    }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            offsets.map { items[$0] }.forEach(viewContext.delete)
-
-            do {
-                try viewContext.save()
-            } catch {
-                // Replace this implementation with code to handle the error appropriately.
-                // fatalError() causes the application to generate a crash log and terminate. You should not use this function in a shipping application, although it may be useful during development.
-                let nsError = error as NSError
-                fatalError("Unresolved error \(nsError), \(nsError.userInfo)")
-            }
+        .onAppear {
+            isInputTextFocused = true
         }
     }
 }
 
-private let itemFormatter: DateFormatter = {
-    let formatter = DateFormatter()
-    formatter.dateStyle = .short
-    formatter.timeStyle = .medium
-    return formatter
-}()
-
 #Preview {
-    ContentView().environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    ContentView()
 }
