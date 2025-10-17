@@ -18,6 +18,7 @@ struct MessageView: View {
                 switch segment {
                 case .text(let text):
                     Text(text.content)
+                        .textSelection(.enabled)
                         .padding(10)
                         .background(isUser ? Color.gray.opacity(0.2) : .clear, in: .rect(cornerRadius: 12))
                         .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)

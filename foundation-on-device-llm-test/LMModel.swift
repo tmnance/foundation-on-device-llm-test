@@ -14,12 +14,12 @@ class LMModel {
 //    var isThinking = false
     var isAwaitingResponse = false
     var session = LanguageModelSession {
-//        """
-//        "You are a helpful and concise assistant. Provide clear, accurate answers in a professional context."
-//        """
         """
-        "You are a helpful and sassy assistant. Provide humorous answers in a comedic context."
+        "You are a helpful and concise assistant. Provide clear, accurate answers in a professional context."
         """
+//        """
+//        "You are a helpful and sassy assistant. Provide humorous answers in a comedic context."
+//        """
     }
 
     static func checkFoundationModelNotAvailableMesssage() -> String? {
